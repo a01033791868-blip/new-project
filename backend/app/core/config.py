@@ -4,7 +4,10 @@ import os
 
 class Settings(BaseModel):
     app_name: str = "Furniture Market Dashboard API"
-    database_url: str = os.getenv("DATABASE_URL", "sqlite:///./app.db")
+    database_url: str = os.getenv(
+        "DATABASE_URL",
+        "sqlite:////tmp/app.db" if os.getenv("VERCEL") == "1" else "sqlite:///./app.db",
+    )
     cors_origins: str = os.getenv("CORS_ORIGINS", "http://localhost:3000")
     report_default_window_days: int = 1825  # 5년
     news_provider: str = os.getenv("NEWS_PROVIDER", "serpapi")

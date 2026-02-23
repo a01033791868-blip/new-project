@@ -1,0 +1,9 @@
+services:
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: furniture_tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --protocol http2 --edge-ip-version 4 --url http://caddy:80
+    depends_on:
+      caddy:
+        condition: service_started

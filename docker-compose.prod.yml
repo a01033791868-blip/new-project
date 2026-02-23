@@ -1,0 +1,85 @@
+services:
+  db:
+    image: postgres:16
+    container_name: furniture_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-furniture}
+    ports:
+      - "${DB_BIND_IP:-0.0.0.0}:5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-furniture}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build:
+      context: ./backend
+    image: furniture-backend:prod
+    container_name: furniture_backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg2://postgres:postgres@db:5432/furniture}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      NEWS_PROVIDER: ${NEWS_PROVIDER:-serpapi}
+      SERPAPI_KEY: ${SERPAPI_KEY:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      GOOGLE_CSE_ID: ${GOOGLE_CSE_ID:-}
+      NAVER_CLIENT_ID: ${NAVER_CLIENT_ID:-}
+      NAVER_CLIENT_SECRET: ${NAVER_CLIENT_SECRET:-}
+      NEWSAPI_KEY: ${NEWSAPI_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      NEWS_SYNC_ON_STARTUP: ${NEWS_SYNC_ON_STARTUP:-false}
+      NEWS_SYNC_ENABLED: ${NEWS_SYNC_ENABLED:-false}
+      NEWS_SYNC_INTERVAL_MINUTES: ${NEWS_SYNC_INTERVAL_MINUTES:-720}
+      NEWS_SYNC_LOOKBACK_DAYS: ${NEWS_SYNC_LOOKBACK_DAYS:-2}
+      NEWS_MIN_QUALITY_SCORE: ${NEWS_MIN_QUALITY_SCORE:-0.55}
+      NEWS_REGION_MATCH_MIN_SCORE: ${NEWS_REGION_MATCH_MIN_SCORE:-0.30}
+      NEWS_TOPIC_MATCH_MIN_SCORE: ${NEWS_TOPIC_MATCH_MIN_SCORE:-0.20}
+      NEWS_EXCLUDE_PATTERNS: ${NEWS_EXCLUDE_PATTERNS:-광고,이벤트,협찬,프로모션,체험단}
+    ports:
+      - "${BACKEND_BIND_IP:-0.0.0.0}:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_BASE: ${NEXT_PUBLIC_API_BASE:-/api}
+    image: furniture-frontend:prod
+    container_name: furniture_frontend
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_BASE: ${NEXT_PUBLIC_API_BASE:-/api}
+    ports:
+      - "${FRONTEND_BIND_IP:-0.0.0.0}:3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "const os=require('os');const ip=Object.values(os.networkInterfaces()).flat().find(v=>v&&v.family==='IPv4'&&!v.internal)?.address||'127.0.0.1';fetch(`http://$${ip}:3000`).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pg_data:

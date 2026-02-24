@@ -41,7 +41,8 @@ def list_news(
         return query.order_by(NewsArticle.published_at.desc()).all()
 
     rows = _run_query()
-    if auto_collect and not rows:
+    only_sample_rows = bool(rows) and all((row.source or "").strip().lower() == "sample_source" for row in rows)
+    if auto_collect and (not rows or only_sample_rows):
         sync_news(db, from_date=from_date, to_date=to_date, region_code=region_code)
         rows = _run_query()
 

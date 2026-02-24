@@ -306,7 +306,14 @@ def fetch_news(
 ) -> list[NormalizedNews]:
     provider = settings.news_provider.lower()
     if provider == "serpapi":
-        return _fetch_from_serpapi(region_name, topic, from_date, to_date)
+        rows = _fetch_from_serpapi(region_name, topic, from_date, to_date)
+        if rows:
+            return rows
+        logger.warning("serpapi returned no rows, fallback to google_rss: region=%s topic=%s", region_name, topic)
+        rows = _fetch_from_google_rss(region_name, topic, from_date, to_date)
+        if rows:
+            return rows
+        return _fetch_from_naver(region_name, topic, from_date, to_date)
     if provider == "google_cse":
         return _fetch_from_google_cse(region_name, topic, from_date, to_date)
     if provider == "google_rss":
@@ -315,7 +322,8 @@ def fetch_news(
         return _fetch_from_naver(region_name, topic, from_date, to_date)
     if provider == "newsapi":
         return _fetch_from_newsapi(region_name, topic, from_date, to_date)
-    return []
+    logger.warning("unknown news provider '%s', fallback to google_rss", provider)
+    return _fetch_from_google_rss(region_name, topic, from_date, to_date)
 
 
 def _fetch_from_serpapi(
